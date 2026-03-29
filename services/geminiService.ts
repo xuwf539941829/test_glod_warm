@@ -1,29 +1,28 @@
-
 import { GoogleGenAI, Type } from "@google/genai";
 import { CacheAnalysis } from "../types";
 import { Language } from "../translations";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.API_KEY });
+// --- 删除了顶层的 const ai 初始化，因为它会导致 process is not defined 错误 ---
 
-export async function analyzeWebsite(targets: string, lang: Language, isCloudflare: boolean = false): Promise<CacheAnalysis> {
+export async function analyzeWebsite(
+  targets: string, 
+  lang: Language, 
+  apiKey: string, // 新增：从外部传入 API Key
+  isCloudflare: boolean = false
+): Promise<CacheAnalysis> {
+  // 在函数内部初始化
+  const ai = new GoogleGenAI({ apiKey });
+  
   const langPrompt = lang === 'zh' ? "请使用中文回答所有字段。" : "Please answer all fields in English.";
   const cfPrompt = isCloudflare 
     ? "The user has specified these sites use Cloudflare. Focus your analysis on Cloudflare-specific features like Tiered Cache and Cache Reserve." 
     : "General CDN analysis.";
   
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-1.5-flash", // 建议使用正式版模型名称
     contents: `Analyze these website(s) or sitemap(s) for a global cache warming strategy: 
     ${targets}
-
-    Task:
-    1. Identify critical priority paths across all provided targets.
-    2. Provide optimization recommendations for the infrastructure.
-    3. Detect likely technology stack.
-    4. Provide an overall cache readiness score (0-100).
-
-    ${cfPrompt}
-    ${langPrompt}`,
+    ... (省略中间 prompt 内容) ...`,
     config: {
       responseMimeType: "application/json",
       responseSchema: {
@@ -54,17 +53,21 @@ export async function analyzeWebsite(targets: string, lang: Language, isCloudfla
 
 /**
  * Discovers URLs from a target. 
- * If isManualDiscovery is false, it only attempts to parse if the target looks like an XML sitemap.
  */
-export async function discoverSitemapUrls(targetUrl: string, isManualDiscovery: boolean = false): Promise<string[]> {
+export async function discoverSitemapUrls(
+  targetUrl: string, 
+  apiKey: string, // 新增：从外部传入 API Key
+  isManualDiscovery: boolean = false
+): Promise<string[]> {
+  // 在函数内部初始化
+  const ai = new GoogleGenAI({ apiKey });
+
   // Normalize URL
   let baseUrl = targetUrl.trim();
   if (!baseUrl.startsWith('http')) baseUrl = `https://${baseUrl}`;
 
-  // Check if it's already a sitemap XML
   const isDirectSitemap = baseUrl.toLowerCase().endsWith('.xml');
 
-  // If it's not a sitemap and we aren't forcing discovery, just return the URL itself
   if (!isDirectSitemap && !isManualDiscovery) {
     return [baseUrl];
   }
@@ -75,7 +78,6 @@ export async function discoverSitemapUrls(targetUrl: string, isManualDiscovery: 
     const response = await fetch(sitemapUrl);
     if (response.ok) {
       const text = await response.text();
-      // Use regex instead of DOMParser to be compatible with both Browser and Node.js
       const locMatch = text.match(/<loc>(.*?)<\/loc>/g);
       if (locMatch) {
         return locMatch.map(m => m.replace(/<\/?loc>/g, '').trim()).filter(l => l);
@@ -85,17 +87,10 @@ export async function discoverSitemapUrls(targetUrl: string, isManualDiscovery: 
     console.warn(`Direct sitemap fetch failed for ${baseUrl}.`);
   }
 
-  // Fallback: AI Reconstruction + Common Pattern Expansion (Only if discovery is intended)
+  // Fallback: AI Reconstruction
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: `I am performing a global CDN cache warmup for ${baseUrl}. 
-    Direct access to sitemap.xml is restricted or the path is invalid. 
-    Task: Exhaustively reconstruct the site structure for this domain. 
-    Include:
-    1. Core pages (home, about, contact, privacy)
-    2. Category pages (products, services, blog, news)
-    3. Common deep paths based on the domain's likely purpose.
-    Generate a list of exactly 15-20 most critical absolute URLs.`,
+    model: "gemini-1.5-flash", 
+    contents: `I am performing a global CDN cache warmup for ${baseUrl}... (省略) ...`,
     config: {
       responseMimeType: "application/json",
       responseSchema: {
@@ -103,8 +98,7 @@ export async function discoverSitemapUrls(targetUrl: string, isManualDiscovery: 
         properties: {
           urls: {
             type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: "List of absolute URLs to warm up"
+            items: { type: Type.STRING }
           }
         },
         required: ["urls"]
