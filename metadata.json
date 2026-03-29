@@ -1,0 +1,5 @@
+{
+  "name": "GlobalEdge Warmer",
+  "description": "A high-performance dashboard for global CDN cache pre-warming, featuring AI-driven URL analysis and real-time multi-region simulation.",
+  "requestFramePermissions": []
+}
