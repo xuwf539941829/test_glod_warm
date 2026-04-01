@@ -68,6 +68,7 @@ export const onRequestPost: PagesFunction<{
           
           if (apiResult.isNodeMissing) {
             nodesToExclude.push(node.id);
+            continue;
           }
           if (apiResult.error && !apiResult.isNodeMissing) {
             batchHasError = true;
