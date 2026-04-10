@@ -70,13 +70,6 @@ export const onRequestPost: PagesFunction<{
             nodesToExclude.push(node.id);
             continue;
           }
-          if (apiResult.error && !apiResult.isNodeMissing) {
-            batchHasError = true;
-            if (apiResult.error.toLowerCase().includes('too_many_probes')) {
-              stopExecution = true;
-              break;
-            }
-          }
 
           results.push({
             url: target,
@@ -86,6 +79,13 @@ export const onRequestPost: PagesFunction<{
             latency: apiResult.latency,
             error: apiResult.error
           });
+          if (apiResult.error && !apiResult.isNodeMissing) {
+            batchHasError = true;
+            if (apiResult.error.toLowerCase().includes('too_many_probes')) {
+              stopExecution = true;
+              break;
+            }
+          }
 
           // 这里的 setTimeout 在 Cloudflare Workers 中是支持的
           await new Promise(r => setTimeout(r, safeMode ? delay : 200));
